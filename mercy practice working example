@@ -1,0 +1,1297 @@
+settings
+{
+	main
+	{
+		Description: "Improve on Mercy's abilities usage through various trainings. Practise superjump and GA techs here with demo. Singleplayer only. For Aim and Reaction Training, please use Heroes Training Facility (AZSX9).\r\n\r\nMore workshops: workshop.codes/users/DragonEngineer\r\nDragonEngineer's Workshop Discord: discord.gg/9su249k"
+		Mode Name: "Mercy Training Facility"
+	}
+
+	lobby
+	{
+		Map Rotation: After A Game
+		Max Team 1 Players: 1
+		Max Team 2 Players: 0
+		Return To Lobby: Never
+		Swap Teams After Match: No
+	}
+
+	modes
+	{
+		Skirmish
+		{
+			disabled maps
+			{
+				Hanamura
+				Hanamura Winter
+				Horizon Lunar Colony
+				Paris
+				Temple of Anubis
+				Volskaya Industries
+				Watchpoint: Gibraltar
+				Workshop Chamber
+				Workshop Expanse
+				Workshop Expanse Night
+				Workshop Green Screen
+				Workshop Island
+				Workshop Island Night
+			}
+		}
+
+		General
+		{
+			Enable Perks: On
+			Hero Limit: Off
+			Respawn Time Scalar: 0%
+		}
+	}
+
+	heroes
+	{
+		Team 1
+		{
+			Mercy
+			{
+				Resurrect Cooldown Time: 20%
+			}
+
+			enabled heroes
+			{
+				Mercy
+			}
+		}
+
+		Team 2
+		{
+			Ability Cooldown Time: 60%
+		}
+	}
+}
+
+variables
+{
+	global:
+		0: chosenTraining
+		1: controlIndex
+		2: subheaderText
+		3: botAimingAccuracy
+		4: training_Position
+		5: isUIHidden
+		6: exit_ButtonPos
+		7: changeSection_ButtonPos
+		8: trainingType_ButtonText
+		9: trainingType_ButtonColour
+		10: trainingType_ButtonPos
+		11: trainingButton_isEnabled
+		12: sj_ButtonPressed
+		13: sj_ButtonPos
+		14: sj_ButtonTexts
+		15: sj_playerOriginalPos
+		16: sj_info_currPage
+		17: sj_nextPage_ButtonPos
+		18: ws_alternateHideUIControls
+		19: controlMaps
+		20: controlSection
+
+	player:
+		0: botThrottle
+		1: botFacingOffset
+}
+
+subroutines
+{
+	0: ReevaluateButtonPosition
+	1: StartSJDemo
+	2: StartSJRezDemo
+	3: StartGASlingshotDemo
+}
+
+rule("[Init] Global variables")
+{
+	event
+	{
+		Ongoing - Global;
+	}
+
+	actions
+	{
+		Disable Inspector Recording;
+		"Subheader text - corresponds to the training type"
+		Global.subheaderText = Array(Custom String("Select training"), Custom String("Select setting"));
+		"Bot's aiming accuracy"
+		Global.botAimingAccuracy = 1;
+		"Whether the UI is hidden"
+		Global.isUIHidden = True;
+		"Option to use Crouch + reload instead of interact to start training"
+		Global.ws_alternateHideUIControls = Workshop Setting Toggle(Custom String("Controls"), Custom String(
+			"Alternate control to start training - [Crouch + Reload] instead of [Interact]"), False, 0);
+		"Tagging control maps"
+		Global.controlMaps = Array(Map(Antarctic Peninsula), Map(Busan), Map(Ilios), Map(Lijiang Tower), Map(Lijiang Tower Lunar New Year),
+			Map(Nepal), Map(Oasis), Map(Samoa));
+		Global.controlSection = Array Contains(Global.controlMaps, First Of(Filtered Array(Array(Map(Samoa), Current Map), Custom String(
+			"{0}", Current Map) == String Split(Current Array Element, Empty Array)))) ? Objective Index : 0;
+	}
+}
+
+rule("[Init] Button Menu Data")
+{
+	event
+	{
+		Ongoing - Global;
+	}
+
+	actions
+	{
+		Global.trainingButton_isEnabled = Empty Array;
+		"Main Menu - Types of trainings available, and their colour"
+		Global.trainingType_ButtonText = Array(Custom String("{0} Superjump", Ability Icon String(Hero(Mercy), Button(Ability 2))));
+		Global.trainingType_ButtonColour = Array(Color(Yellow));
+		Global.trainingType_ButtonPos = Empty Array;
+		"Superjump controls"
+		Global.sj_ButtonTexts = Array(Custom String("{0} {1} {2}", Icon String(Skull), String("Dead"), String("Ally")), Custom String(
+			"{0} Moving {1}", Ability Icon String(Hero(Soldier: 76), Button(Ability 1)), String("Ally")), Custom String(
+			"{0} Superjump Demo", Ability Icon String(Hero(Mercy), Button(Ability 1))), Custom String("{0} Superjump Rez Demo",
+			Ability Icon String(Hero(Mercy), Button(Ability 2))), Custom String("{0} GA Slingshot Demo", Ability Icon String(Hero(Mercy),
+			Button(Ability 1))));
+		Global.sj_ButtonPos = Empty Array;
+	}
+}
+
+rule("[Effects] Create all the required HUD text and effects")
+{
+	event
+	{
+		Ongoing - Global;
+	}
+
+	actions
+	{
+		"This is shown at the start"
+		Create HUD Text(Global.isUIHidden && Global.chosenTraining == 0 ? Local Player : Null, Custom String(
+			" \r\n     Welcome to {0} {1} Training Facility     \r\n ", Hero Icon String(Hero(Mercy)), Hero(Mercy)), Null, Null, Top, 0,
+			Color(Rose), Null, Null, Visible To and String, Default Visibility);
+		Create HUD Text(Global.isUIHidden && Global.chosenTraining == 0 ? Local Player : Null, Custom String(
+			" Hold [{0}] for 0.25s to start training ", Global.ws_alternateHideUIControls ? Custom String("{0} + {1}",
+			Input Binding String(Button(Crouch)), Input Binding String(Button(Reload))) : Input Binding String(Button(Interact))),
+			Custom String(" "), Custom String(" "), Top, 1, Color(Purple), Color(White), Color(White), Visible To and String,
+			Default Visibility);
+		"Top HUD to show current menu"
+		Create HUD Text(Global.isUIHidden ? Null : Local Player, Global.chosenTraining == 0 ? Custom String(
+			" {0} Mercy Training Facility {0} ", Hero Icon String(Hero(Mercy))) : Custom String(" {0} {1} ",
+			Global.trainingType_ButtonText[Global.chosenTraining - 1], Char In String(
+			Global.trainingType_ButtonText[Global.chosenTraining - 1], 0)), Custom String(" "), Custom String(" "), Top, 0, Color(Rose),
+			Color(White), Color(White), Visible To and String, Default Visibility);
+		Create HUD Text(Global.isUIHidden ? Null : Local Player, Null, Null, Custom String(
+			"[{0}] > {1} | [{2}] 0.25s > Start/Pause training ", Input Binding String(Button(Primary Fire)),
+			Global.subheaderText[Global.chosenTraining], Global.ws_alternateHideUIControls ? Custom String("{0} + {1}",
+			Input Binding String(Button(Crouch)), Input Binding String(Button(Reload))) : Input Binding String(Button(Interact))), Top, 1,
+			Null, Null, Color(Lime Green), Visible To and String, Default Visibility);
+		"Cylindrical wall"
+		Create Effect(Global.isUIHidden ? Null : Local Player, Light Shaft, Color(Rose), Global.training_Position - Vector(0, 5, 0), 5.500,
+			Visible To Position and Radius);
+		"The ring effect that shows where the cylindrical wall will appear"
+		Create Effect((!Global.ws_alternateHideUIControls && Is Button Held(Local Player, Button(Interact))) || (
+			Global.ws_alternateHideUIControls && Is Button Held(Local Player, Button(Crouch)) && Is Button Held(Local Player, Button(
+			Reload))) || !Global.isUIHidden ? Local Player : Null, Ring, Color(Rose), Global.isUIHidden ? Position Of(Local Player)
+			: Global.training_Position, 5.500, Visible To Position and Radius);
+		"Creator info"
+		Create HUD Text(All Players(All Teams), Custom String(" SS39G "), Custom String("{0} Mercy Training Facility by DragonEngineer",
+			Ability Icon String(Hero(Mercy), Button(Ultimate))), Custom String("discord.gg/9su249k [All lowercase]"), Right, 0, Color(
+			Rose), Color(Green), Color(Yellow), Visible To and String, Default Visibility);
+		"Jump height"
+		Create HUD Text(Global.chosenTraining == 1 ? All Players(All Teams) : Null, Custom String(" {0} Jump Height > {1} m ",
+			Ability Icon String(Hero(Mercy), Button(Ability 1)), Altitude Of(Players In Slot(0, Team 1))), Custom String(" "),
+			Custom String(" "), Left, 0, Color(Aqua), Color(White), Color(White), Visible To and String, Default Visibility);
+		"Button pressed indicator"
+		Create HUD Text(Global.chosenTraining == 1 ? All Players(All Teams) : Null, Custom String(" {0} {1} {2} ", Is Button Held(
+			Players In Slot(0, Team 1), Button(Jump)) || First Of(Global.sj_ButtonPressed) ? Icon String(Checkmark) : Icon String(X),
+			Icon String(Arrow: Up), String("Jump")), Custom String("                                     "), Custom String(" "), Left, 1,
+			Is Button Held(Players In Slot(0, Team 1), Button(Jump)) || First Of(Global.sj_ButtonPressed) ? Color(Green) : Color(Orange),
+			Color(White), Color(White), Visible To String and Color, Default Visibility);
+		Create HUD Text(Global.chosenTraining == 1 ? All Players(All Teams) : Null, Custom String(" {0} {1} {2} ", Is Button Held(
+			Players In Slot(0, Team 1), Button(Crouch)) || Global.sj_ButtonPressed[1] ? Icon String(Checkmark) : Icon String(X),
+			Icon String(Arrow: Down), String("Crouch")), Custom String("                             "), Custom String(" "), Left, 2,
+			Is Button Held(Players In Slot(0, Team 1), Button(Crouch)) || Global.sj_ButtonPressed[1] ? Color(Green) : Color(Orange), Color(
+			White), Color(White), Visible To String and Color, Default Visibility);
+		Create HUD Text(Global.chosenTraining == 1 ? All Players(All Teams) : Null, Custom String(" {0} {1} ", Is Button Held(
+			Players In Slot(0, Team 1), Button(Ability 1)) || Global.sj_ButtonPressed[2] ? Icon String(Checkmark) : Icon String(X),
+			Ability Icon String(Hero(Mercy), Button(Ability 1))), Custom String(
+			"                                                              "), Custom String(" "), Left, 3, Is Button Held(Players In Slot(
+			0, Team 1), Button(Ability 1)) || Global.sj_ButtonPressed[2] ? Color(Green) : Color(Orange), Color(White), Color(White),
+			Visible To String and Color, Default Visibility);
+		Create HUD Text(Global.chosenTraining == 1 ? All Players(All Teams) : Null, Custom String(" {0} {1} ", Is Button Held(
+			Players In Slot(0, Team 1), Button(Ability 2)) || Global.sj_ButtonPressed[3] ? Icon String(Checkmark) : Icon String(X),
+			Ability Icon String(Hero(Mercy), Button(Ability 2))), Custom String(
+			"                                                              "), Custom String(" "), Left, 4, Is Button Held(Players In Slot(
+			0, Team 1), Button(Ability 2)) || Global.sj_ButtonPressed[3] ? Color(Green) : Color(Orange), Color(White), Color(White),
+			Visible To String and Color, Default Visibility);
+		"Additional controls for superjump"
+		Create HUD Text(Global.chosenTraining == 1 && !Global.isUIHidden ? Local Player : Null, Null, Null, Custom String(
+			"[{0}] > Reposition {1} | {2} Avoid doing demos on slopes for best result", Input Binding String(Button(Melee)),
+			Hero Icon String(Hero(Zenyatta)), Icon String(Warning)), Top, 2, Null, Null, Color(Aqua), Visible To and String,
+			Default Visibility);
+	}
+}
+
+rule("[Effects] Create in world text that does superjump stuff")
+{
+	event
+	{
+		Ongoing - Global;
+	}
+
+	actions
+	{
+		"Super jump stuff"
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 1 ? All Players(All Teams)
+			: Null, Custom String("{0} Superjump", Ability Icon String(Hero(Mercy), Button(Ability 1))),
+			Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0, 6.250, 0), 2, Do Not Clip,
+			Visible To Position and String, Color(Rose), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 1 ? All Players(All Teams)
+			: Null, Custom String("1: Use {0} [{1}] on an ally. A metered\r\n    bar in the middle should fill up.", Ability Icon String(
+			Hero(Mercy), Button(Ability 1)), Input Binding String(Button(Ability 1))), Global.training_Position + Direction From Angles(
+			180, 0) * 5 + Vector(0, 5, 0), 1.300, Do Not Clip, Visible To Position and String, Color(Yellow), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 1 ? All Players(All Teams)
+			: Null, Custom String("2: Along the way to your ally,\r\n    press Crouch [{0}] to fly upwards.", Input Binding String(Button(
+			Crouch))), Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0, 3.750, 0), 1.300, Do Not Clip,
+			Visible To Position and String, Color(Yellow), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 1 ? All Players(All Teams)
+			: Null, Custom String("3: The fuller the metered bar,\r\n    the higher you will fly upwards."),
+			Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0, 2.500, 0), 1.300, Do Not Clip,
+			Visible To Position and String, Color(Yellow), Default Visibility);
+		"Super jump rez stuff"
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 2 ? All Players(All Teams)
+			: Null, Custom String("{0} Superjump Resurrect", Ability Icon String(Hero(Mercy), Button(Ability 2))),
+			Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0, 6.250, 0), 2, Do Not Clip,
+			Visible To Position and String, Color(Orange), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 2 ? All Players(All Teams)
+			: Null, Custom String(
+			"1: Like Superjump, but you use {0} [{1}] closer to your dead ally\r\n    The metered bar shouldn't be as full as a normal super{2}",
+			Ability Icon String(Hero(Mercy), Button(Ability 1)), Input Binding String(Button(Ability 1)), Custom String("jump.")),
+			Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0, 5, 0), 1.300, Do Not Clip,
+			Visible To Position and String, Color(Yellow), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 2 ? All Players(All Teams)
+			: Null, Custom String("2: While flying upwards, look at the\r\n    dead ally soul and use {0} [{1}].", Ability Icon String(
+			Hero(Mercy), Button(Ability 2)), Input Binding String(Button(Ability 2))), Global.training_Position + Direction From Angles(
+			180, 0) * 5 + Vector(0, 3.750, 0), 1.300, Do Not Clip, Visible To Position and String, Color(Yellow), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 2 ? All Players(All Teams)
+			: Null, Custom String(
+			"3: Continue to hold down Crouch [{0}] or Jump [{1}] to fall\r\n    slowly while reviving the dead ally in the air.",
+			Input Binding String(Button(Crouch)), Input Binding String(Button(Jump))), Global.training_Position + Direction From Angles(
+			180, 0) * 5 + Vector(0, 2.500, 0), 1.300, Do Not Clip, Visible To Position and String, Color(Yellow), Default Visibility);
+		"GA Slingshot"
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 3 ? All Players(All Teams)
+			: Null, Custom String("{0} GA Slingshot", Ability Icon String(Hero(Mercy), Button(Ability 1))),
+			Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0, 6.250, 0), 2, Do Not Clip,
+			Visible To Position and String, Color(Green), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 3 ? All Players(All Teams)
+			: Null, Custom String("1: Use {0} [{1}] on an ally and look towards\r\n    the direction you want to fly to.",
+			Ability Icon String(Hero(Mercy), Button(Ability 1)), Input Binding String(Button(Ability 1))),
+			Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0, 5, 0), 1.300, Do Not Clip,
+			Visible To Position and String, Color(Yellow), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 3 ? All Players(All Teams)
+			: Null, Custom String("2: When near your ally, hold Jump [{0}]\r\n    to fly towards that direction.", Input Binding String(
+			Button(Jump))), Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0, 3.750, 0), 1.300, Do Not Clip,
+			Visible To Position and String, Color(Yellow), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 3 ? All Players(All Teams)
+			: Null, Custom String(
+			"3: You can add lateral movement by pressing Left [{0}]\r\n    or Right [{1}] buttons while travelling with GA.", Icon String(
+			Arrow: Left), Icon String(Arrow: Right)), Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0, 2.500, 0),
+			1.300, Do Not Clip, Visible To Position and String, Color(Yellow), Default Visibility);
+		"Backwards GA"
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 4 ? All Players(All Teams)
+			: Null, Custom String("{0} Backwards GA", Ability Icon String(Hero(Mercy), Button(Ability 1))),
+			Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0, 6.250, 0), 2, Do Not Clip,
+			Visible To Position and String, Color(Aqua), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 4 ? All Players(All Teams)
+			: Null, Custom String("1: Like GA Slingshot, use\r\n    {0} [{1}] on an ally.", Ability Icon String(Hero(Mercy), Button(
+			Ability 1)), Input Binding String(Button(Ability 1))), Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0,
+			5, 0), 1.300, Do Not Clip, Visible To Position and String, Color(Yellow), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 4 ? All Players(All Teams)
+			: Null, Custom String("2: When near your ally, hold the move\r\n    backwards [{0}] button and also hold Jump [{1}]",
+			Icon String(Arrow: Down), Input Binding String(Button(Jump))), Global.training_Position + Direction From Angles(180, 0)
+			* 5 + Vector(0, 3.750, 0), 1.300, Do Not Clip, Visible To Position and String, Color(Yellow), Default Visibility);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden && Global.sj_info_currPage == 4 ? All Players(All Teams)
+			: Null, Custom String("3: You will fly in the opposite\r\n    direction of where you are looking."),
+			Global.training_Position + Direction From Angles(180, 0) * 5 + Vector(0, 2.500, 0), 1.300, Do Not Clip,
+			Visible To Position and String, Color(Yellow), Default Visibility);
+		"Superjump Rez demo use"
+		Create Effect(Global.chosenTraining == 1 && First Of(Global.trainingButton_isEnabled) ? Local Player : Null, Orb, Color(Rose),
+			Position Of(Players In Slot(1, Team 1)) + Vector(0, 7, 0), 1, Visible To Position and Radius);
+		Create In-World Text(Global.chosenTraining == 1 && First Of(Global.trainingButton_isEnabled) ? Local Player : Null, Custom String(
+			"{0} Max Range", Ability Icon String(Hero(Mercy), Button(Ability 2))), Position Of(Players In Slot(1, Team 1)) + Vector(0, 7,
+			0), 1.500, Clip Against Surfaces, Visible To Position and String, Color(Lime Green), Default Visibility);
+	}
+}
+
+rule("[Effects] Create all the required buttons")
+{
+	event
+	{
+		Ongoing - Global;
+	}
+
+	actions
+	{
+		"Quit Button"
+		Create Effect(Global.chosenTraining > 0 && !Global.isUIHidden ? Local Player : Null, Sphere, Color(Red), Global.exit_ButtonPos,
+			0.500, Visible To Position and Radius);
+		Create In-World Text(Global.chosenTraining > 0 && !Global.isUIHidden ? Local Player : Null, Custom String("{0} Back", Icon String(
+			Arrow: Left)), Global.exit_ButtonPos, 2, Do Not Clip, Visible To and Position, Color(Rose), Default Visibility);
+		"Change Sections"
+		Create Effect(!Global.isUIHidden && Array Contains(Global.controlMaps, First Of(Filtered Array(Array(Map(Samoa), Current Map),
+			Custom String("{0}", Current Map) == String Split(Current Array Element, Empty Array))))
+			&& Global.chosenTraining == 0 ? Local Player : Null, Sphere, Color(Purple), Global.changeSection_ButtonPos, 0.500,
+			Visible To Position and Radius);
+		Create In-World Text(!Global.isUIHidden && Array Contains(Global.controlMaps, First Of(Filtered Array(Array(Map(Samoa),
+			Current Map), Custom String("{0}", Current Map) == String Split(Current Array Element, Empty Array))))
+			&& Global.chosenTraining == 0 ? Local Player : Null, Custom String("{0} Change Section", Icon String(Flag)),
+			Global.changeSection_ButtonPos, 2, Do Not Clip, Visible To and Position, Color(Purple), Default Visibility);
+		"Create button effect for the trainings"
+		For Global Variable(controlIndex, 0, Count Of(Global.trainingType_ButtonText), 1);
+			Create Effect(Global.chosenTraining == 0 && !Global.isUIHidden ? Local Player : Null, Sphere,
+				Global.trainingType_ButtonColour[Evaluate Once(Global.controlIndex)], Global.trainingType_ButtonPos[Evaluate Once(
+				Global.controlIndex)], 0.500, Visible To Position and Radius);
+			Create In-World Text(Global.chosenTraining == 0 && !Global.isUIHidden ? Local Player : Null,
+				Global.trainingType_ButtonText[Evaluate Once(Global.controlIndex)], Global.trainingType_ButtonPos[Evaluate Once(
+				Global.controlIndex)], 2, Do Not Clip, Visible To and Position, Global.trainingType_ButtonColour[Evaluate Once(
+				Global.controlIndex)], Default Visibility);
+		End;
+		"Create the button effects for superjump"
+		For Global Variable(controlIndex, 0, Count Of(Global.sj_ButtonTexts), 1);
+			Create Effect(Global.chosenTraining == 1 && !Global.isUIHidden ? Local Player : Null, Sphere,
+				Global.trainingButton_isEnabled[Evaluate Once(Global.controlIndex)] ? Color(Green) : Color(Orange),
+				Global.sj_ButtonPos[Evaluate Once(Global.controlIndex)], 0.500, Visible To Position Radius and Color);
+			Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden ? Local Player : Null, Custom String("{0}: {1}",
+				Global.sj_ButtonTexts[Evaluate Once(Global.controlIndex)], Global.trainingButton_isEnabled[Evaluate Once(Global.controlIndex)
+				] ? Icon String(Checkmark) : Icon String(X)), Global.sj_ButtonPos[Evaluate Once(Global.controlIndex)], 2, Do Not Clip,
+				Visible To Position String and Color, Global.trainingButton_isEnabled[Evaluate Once(Global.controlIndex)] ? Color(Green)
+				: Color(Orange), Default Visibility);
+		End;
+		"Superjump info next page button"
+		Create Effect(Global.chosenTraining == 1 && !Global.isUIHidden ? Local Player : Null, Sphere, Color(Sky Blue),
+			Global.sj_nextPage_ButtonPos, 0.500, Visible To Position and Radius);
+		Create In-World Text(Global.chosenTraining == 1 && !Global.isUIHidden ? Local Player : Null, Custom String("{0} Next page",
+			Icon String(Arrow: Right)), Global.sj_nextPage_ButtonPos, 1.500, Do Not Clip, Visible To and Position, Color(Sky Blue),
+			Default Visibility);
+	}
+}
+
+rule("[Player] Initialise the player")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Has Spawned(Event Player) == True;
+	}
+
+	actions
+	{
+		Disable Game Mode HUD(Event Player);
+	}
+}
+
+rule("[Player] Toggle UI on/off")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		((!Global.ws_alternateHideUIControls && Is Button Held(Event Player, Button(Interact))) || (
+			Global.ws_alternateHideUIControls && Is Button Held(Event Player, Button(Crouch)) && Is Button Held(Event Player, Button(
+			Reload)))) == True;
+	}
+
+	actions
+	{
+		Wait(0.250, Abort When False);
+		"Disallow button while demo is taking place"
+		If(Global.chosenTraining == 1 && (
+			Global.trainingButton_isEnabled[2] || Global.trainingButton_isEnabled[3] || Global.trainingButton_isEnabled[4] || Global.trainingButton_isEnabled[5]));
+			Small Message(Event Player, Custom String("   Cannot pause training while demo is running."));
+			Play Effect(Event Player, Debuff Impact Sound, Color(White), Event Player, 100);
+			Abort;
+		End;
+		"Disallow starting in a spawn room"
+		If(Is In Spawn Room(Event Player) && Global.isUIHidden);
+			Small Message(Event Player, Custom String("   Start your training outside a spawn room"));
+			Play Effect(Event Player, Debuff Impact Sound, Color(White), Event Player, 100);
+			Abort;
+		End;
+		"Toggle UI visible/hidden"
+		Global.isUIHidden = !Global.isUIHidden;
+		"Play sound"
+		If(Global.isUIHidden);
+			Play Effect(Event Player, Ring Explosion Sound, Color(White), Event Player, 100);
+		Else;
+			Play Effect(Event Player, Buff Explosion Sound, Color(White), Event Player, 100);
+		End;
+		"Re-evaluate button positions when visible"
+		Abort If(Global.isUIHidden);
+		Global.training_Position = Position Of(Event Player);
+		Call Subroutine(ReevaluateButtonPosition);
+	}
+}
+
+rule("[Player] If player died, respawn back to the training location")
+{
+	event
+	{
+		Player Died;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.training_Position != 0;
+		Global.chosenTraining > 0;
+		Event Was Environment == False;
+	}
+
+	actions
+	{
+		Wait Until(Is Alive(Event Player), 2);
+		Teleport(Event Player, Global.training_Position);
+	}
+}
+
+rule("[Player] If walked out of the middle area, then auto hide UI")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.isUIHidden == False;
+		Global.training_Position != 0;
+		Distance Between(Position Of(Event Player), Vector(X Component Of(Global.training_Position), Y Component Of(Position Of(
+			Event Player)), Z Component Of(Global.training_Position))) > 5;
+	}
+
+	actions
+	{
+		Wait(0.250, Abort When False);
+		Global.isUIHidden = True;
+		Play Effect(Event Player, Ring Explosion Sound, Color(White), Event Player, 100);
+	}
+}
+
+rule("[Subroutine] Reevaluate button pos when UI is toggled or changed training")
+{
+	event
+	{
+		Subroutine;
+		ReevaluateButtonPosition;
+	}
+
+	actions
+	{
+		"Main Menu"
+		If(Global.chosenTraining == 0);
+			For Global Variable(controlIndex, 0, Count Of(Global.trainingType_ButtonText), 1);
+				Global.trainingType_ButtonPos[Global.controlIndex] = Global.training_Position + Vector(0, 1.250, 0) + 5 * Direction From Angles(
+					360 * (Global.controlIndex / Count Of(Global.trainingType_ButtonText)), 0);
+			End;
+		Else If(Global.chosenTraining == 1);
+			Global.sj_ButtonPos[0] = Global.training_Position + Vector(0, 3.750, 0) + 5 * Direction From Angles(30, 0);
+			Global.sj_ButtonPos[1] = Global.training_Position + Vector(0, 3.750, 0) + 5 * Direction From Angles(330, 0);
+			Global.sj_ButtonPos[2] = Global.training_Position + Vector(0, 2.500, 0) + 5 * Direction From Angles(60, 0);
+			Global.sj_ButtonPos[3] = Global.training_Position + Vector(0, 2.500, 0) + 5 * Direction From Angles(0, 0);
+			Global.sj_ButtonPos[4] = Global.training_Position + Vector(0, 2.500, 0) + 5 * Direction From Angles(300, 0);
+			"Superjump info next page button"
+			Global.sj_nextPage_ButtonPos = Global.training_Position + Vector(0, 1.250, 0) + 5 * Direction From Angles(180, 0);
+		End;
+		"Exit button"
+		Global.exit_ButtonPos = Global.training_Position + Vector(0, 5, 0) + 5 * Direction From Angles(0, 0);
+		Global.changeSection_ButtonPos = Global.training_Position + Vector(0, 5, 0) + 5 * Direction From Angles(180, 0);
+	}
+}
+
+rule("[Back button] Pressing back button")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining >= 1;
+		Is Button Held(Event Player, Button(Primary Fire)) == True;
+		Global.isUIHidden == False;
+		Distance Between(Global.exit_ButtonPos, Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.exit_ButtonPos)) <= 0.500;
+	}
+
+	actions
+	{
+		"Set current training to 0"
+		Global.chosenTraining = 0;
+	}
+}
+
+rule("[Change Section] Pressing change section button")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 0;
+		Array Contains(Global.controlMaps, First Of(Filtered Array(Array(Map(Samoa), Current Map), Custom String("{0}", Current Map)
+			== String Split(Current Array Element, Empty Array)))) == True;
+		Is Button Held(Event Player, Button(Primary Fire)) == True;
+		Global.isUIHidden == False;
+		Distance Between(Global.changeSection_ButtonPos, Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.changeSection_ButtonPos)) <= 0.500;
+	}
+
+	actions
+	{
+		Global.controlSection = Global.controlSection >= 2 ? 0 : Global.controlSection + 1;
+		Teleport(All Players(All Teams), Nearest Walkable Position(Objective Position(Global.controlSection)));
+		Global.training_Position = Position Of(Event Player);
+		Call Subroutine(ReevaluateButtonPosition);
+	}
+}
+
+rule("[Main Menu] When at main menu, reset some of the settings and destroy bots")
+{
+	event
+	{
+		Ongoing - Global;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 0;
+	}
+
+	actions
+	{
+		"Destroy bots"
+		Destroy All Dummy Bots;
+		"Fully restore player HP and clear invincible"
+		Set Player Health(Players In Slot(0, Team 1), Max Health(Players In Slot(0, Team 1)));
+		Clear Status(Players In Slot(0, Team 1), Unkillable);
+		Call Subroutine(ReevaluateButtonPosition);
+	}
+}
+
+rule("[Main Menu] Select a training")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 0;
+		Global.isUIHidden == False;
+		Is Button Held(Event Player, Button(Primary Fire)) == True;
+		Is True For Any(Global.trainingType_ButtonPos, Distance Between(Current Array Element, Eye Position(Event Player)
+			+ Facing Direction Of(Event Player) * Distance Between(Eye Position(Event Player), Current Array Element)) <= 0.500) == True;
+	}
+
+	actions
+	{
+		"Detect which button index is pressed"
+		Global.chosenTraining = Index Of Array Value(Global.trainingType_ButtonPos, First Of(Sorted Array(Filtered Array(
+			Global.trainingType_ButtonPos, Distance Between(Current Array Element, Eye Position(Event Player) + Facing Direction Of(
+			Event Player) * Distance Between(Eye Position(Event Player), Current Array Element)) <= 0.500), Distance Between(Eye Position(
+			Event Player), Current Array Element))));
+		Global.chosenTraining += 1;
+	}
+}
+
+rule("[Superjump] - Init settings")
+{
+	event
+	{
+		Ongoing - Global;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+	}
+
+	actions
+	{
+		"Set false for the button"
+		For Global Variable(controlIndex, 0, Count Of(Global.sj_ButtonPos), 1);
+			Global.trainingButton_isEnabled[Global.controlIndex] = False;
+		End;
+		Call Subroutine(ReevaluateButtonPosition);
+		"Buttons pressed for SJ demo - 0 = jump, 1 = crouch, 2 = GA, 3 = Rez"
+		Global.sj_ButtonPressed = Array(False, False, False, False);
+		Global.sj_info_currPage = 1;
+		"Create an ally bot"
+		Create Dummy Bot(Hero(Zenyatta), Team 1, 1, Global.training_Position, Vector(0, 0, 0));
+		Wait(0.250, Ignore Condition);
+		Disable Built-In Game Mode Respawning(Players In Slot(1, Team 1));
+		Disable Movement Collision With Players(Players In Slot(1, Team 1));
+	}
+}
+
+rule("[Superjump] Toggle dead/alive ally")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Is Button Held(Event Player, Button(Primary Fire)) == True;
+		Global.isUIHidden == False;
+		Distance Between(First Of(Global.sj_ButtonPos), Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), First Of(Global.sj_ButtonPos))) <= 0.500;
+		"Not targeting the back button"
+		Distance Between(Global.exit_ButtonPos, Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.exit_ButtonPos)) > 0.500;
+	}
+
+	actions
+	{
+		Global.trainingButton_isEnabled[0] = !First Of(Global.trainingButton_isEnabled);
+		"if the selected modifier is not active"
+		If(First Of(Global.trainingButton_isEnabled));
+			Play Effect(Event Player, Buff Explosion Sound, Color(White), Event Player, 100);
+			"Turn off moving ally"
+			Global.trainingButton_isEnabled[1] = False;
+		Else;
+			Play Effect(Event Player, Ring Explosion Sound, Color(White), Event Player, 100);
+		End;
+		Wait(0.100, Ignore Condition);
+		Small Message(Event Player, Custom String("   {0}: {1}", First Of(Global.sj_ButtonTexts), First Of(Global.trainingButton_isEnabled)
+			? Icon String(Checkmark) : Icon String(X)));
+	}
+}
+
+rule("[Superjump] Toggle moving/stationary ally")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Is Button Held(Event Player, Button(Primary Fire)) == True;
+		Global.isUIHidden == False;
+		Distance Between(Global.sj_ButtonPos[1], Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.sj_ButtonPos[1])) <= 0.500;
+		"Not targeting the back button"
+		Distance Between(Global.exit_ButtonPos, Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.exit_ButtonPos)) > 0.500;
+	}
+
+	actions
+	{
+		Global.trainingButton_isEnabled[1] = !Global.trainingButton_isEnabled[1];
+		"if the selected modifier is not active"
+		If(Global.trainingButton_isEnabled[1]);
+			Play Effect(Event Player, Buff Explosion Sound, Color(White), Event Player, 100);
+			"Turn off dead ally"
+			Global.trainingButton_isEnabled[0] = False;
+		Else;
+			Play Effect(Event Player, Ring Explosion Sound, Color(White), Event Player, 100);
+		End;
+		Wait(0.100, Ignore Condition);
+		Small Message(Event Player, Custom String("   {0}: {1}", Global.sj_ButtonTexts[1],
+			Global.trainingButton_isEnabled[1] ? Icon String(Checkmark) : Icon String(X)));
+	}
+}
+
+rule("[Superjump] Activate SJ demo")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Is Button Held(Event Player, Button(Primary Fire)) == True;
+		Global.isUIHidden == False;
+		Distance Between(Global.sj_ButtonPos[2], Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.sj_ButtonPos[2])) <= 0.500;
+		"Not targeting the back button"
+		Distance Between(Global.exit_ButtonPos, Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.exit_ButtonPos)) > 0.500;
+	}
+
+	actions
+	{
+		"If too close to Zen bot, abort"
+		If(Distance Between(Event Player, Players In Slot(1, Team 1)) <= 5);
+			Small Message(Event Player, Custom String("   Too close to {0}, try moving away from {0}", Hero Icon String(Hero(Zenyatta))));
+			Play Effect(Event Player, Debuff Impact Sound, Color(White), Event Player, 100);
+			Abort;
+		Else If(Distance Between(Position Of(Event Player), Position Of(Players In Slot(1, Team 1))) > 30);
+			Small Message(Event Player, Custom String("   Too far to {0}, try moving towards from {0}", Hero Icon String(Hero(Zenyatta))));
+			Play Effect(Event Player, Debuff Impact Sound, Color(White), Event Player, 100);
+			Abort;
+		Else If(!Is In Line of Sight(Event Player, Players In Slot(1, Team 1), Barriers Do Not Block LOS));
+			Small Message(Event Player, Custom String("   Not in line of sight to {0}.", Hero Icon String(Hero(Zenyatta))));
+			Play Effect(Event Player, Debuff Impact Sound, Color(White), Event Player, 100);
+			Abort;
+		End;
+		"Successfully run the demo"
+		Play Effect(Event Player, Buff Explosion Sound, Color(White), Event Player, 100);
+		Global.trainingButton_isEnabled[2] = True;
+		"Turn off dead ally"
+		Global.trainingButton_isEnabled[0] = False;
+		"Turn off moving ally"
+		Global.trainingButton_isEnabled[1] = False;
+		Wait(0.100, Ignore Condition);
+		Small Message(Event Player, Custom String("   {0} Playing Superjump Demo", Ability Icon String(Hero(Mercy), Button(Ability 1))));
+	}
+}
+
+rule("[Superjump] Activate SJ Rez demo")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Is Button Held(Event Player, Button(Primary Fire)) == True;
+		Global.isUIHidden == False;
+		Distance Between(Global.sj_ButtonPos[3], Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.sj_ButtonPos[3])) <= 0.500;
+		"Not targeting the back button"
+		Distance Between(Global.exit_ButtonPos, Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.exit_ButtonPos)) > 0.500;
+	}
+
+	actions
+	{
+		"If too close to Zen bot, abort"
+		If(Distance Between(Event Player, Players In Slot(1, Team 1)) <= 5);
+			Small Message(Event Player, Custom String("   Too close to {0}, try moving away from {0}", Hero Icon String(Hero(Zenyatta))));
+			Play Effect(Event Player, Debuff Impact Sound, Color(White), Event Player, 100);
+			Abort;
+		Else If(Distance Between(Position Of(Event Player), Position Of(Players In Slot(1, Team 1))) > 7);
+			Small Message(Event Player, Custom String("   Too far to {0}, try moving towards from {0}", Hero Icon String(Hero(Zenyatta))));
+			Play Effect(Event Player, Debuff Impact Sound, Color(White), Event Player, 100);
+			Abort;
+		Else If(!Is In Line of Sight(Event Player, Players In Slot(1, Team 1), Barriers Do Not Block LOS));
+			Small Message(Event Player, Custom String("   Not in line of sight to {0}.", Hero Icon String(Hero(Zenyatta))));
+			Play Effect(Event Player, Debuff Impact Sound, Color(White), Event Player, 100);
+			Abort;
+		End;
+		"Successfully run the demo"
+		Play Effect(Event Player, Buff Explosion Sound, Color(White), Event Player, 100);
+		Global.trainingButton_isEnabled[3] = True;
+		"Turn on dead ally"
+		Global.trainingButton_isEnabled[0] = True;
+		"Turn off moving ally"
+		Global.trainingButton_isEnabled[1] = False;
+		Wait(0.100, Ignore Condition);
+		Small Message(Event Player, Custom String("   {0} Playing Superjump Rez Demo", Ability Icon String(Hero(Mercy), Button(
+			Ability 2))));
+	}
+}
+
+rule("[Superjump] Activate GA Slingshot demo")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Is Button Held(Event Player, Button(Primary Fire)) == True;
+		Global.isUIHidden == False;
+		Distance Between(Global.sj_ButtonPos[4], Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.sj_ButtonPos[4])) <= 0.500;
+		"Not targeting the back button"
+		Distance Between(Global.exit_ButtonPos, Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.exit_ButtonPos)) > 0.500;
+	}
+
+	actions
+	{
+		"If too close to Zen bot, abort"
+		If(Distance Between(Event Player, Players In Slot(1, Team 1)) <= 5);
+			Small Message(Event Player, Custom String("   Too close to {0}, try moving away from {0}", Hero Icon String(Hero(Zenyatta))));
+			Play Effect(Event Player, Debuff Impact Sound, Color(White), Event Player, 100);
+			Abort;
+		Else If(Distance Between(Position Of(Event Player), Position Of(Players In Slot(1, Team 1))) > 30);
+			Small Message(Event Player, Custom String("   Too far to {0}, try moving towards from {0}", Hero Icon String(Hero(Zenyatta))));
+			Play Effect(Event Player, Debuff Impact Sound, Color(White), Event Player, 100);
+			Abort;
+		Else If(!Is In Line of Sight(Event Player, Players In Slot(1, Team 1), Barriers Do Not Block LOS));
+			Small Message(Event Player, Custom String("   Not in line of sight to {0}.", Hero Icon String(Hero(Zenyatta))));
+			Play Effect(Event Player, Debuff Impact Sound, Color(White), Event Player, 100);
+			Abort;
+		End;
+		"Successfully run the demo"
+		Play Effect(Event Player, Buff Explosion Sound, Color(White), Event Player, 100);
+		Global.trainingButton_isEnabled[4] = True;
+		"Turn off dead ally"
+		Global.trainingButton_isEnabled[0] = False;
+		"Turn off moving ally"
+		Global.trainingButton_isEnabled[1] = False;
+		Wait(0.100, Ignore Condition);
+		Small Message(Event Player, Custom String("   {0} Playing GA Slingshot Demo", Ability Icon String(Hero(Mercy), Button(
+			Ability 1))));
+	}
+}
+
+rule("[Superjump] Reset resurrect cooldown")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Ability Cooldown(Event Player, Button(Ability 2)) > 3;
+	}
+
+	actions
+	{
+		Set Ability Cooldown(Event Player, Button(Ability 2), 2);
+	}
+}
+
+rule("[Superjump] Press melee to reposition Zenyatta")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Is Button Held(Event Player, Button(Melee)) == True;
+		"When no demos are being run currently"
+		(Global.trainingButton_isEnabled[2] || Global.trainingButton_isEnabled[3] || Global.trainingButton_isEnabled[4]) == False;
+	}
+
+	actions
+	{
+		Teleport(Players In Slot(1, Team 1), Event Player);
+		Set Facing(Players In Slot(1, Team 1), Facing Direction Of(Event Player), To World);
+	}
+}
+
+rule("[Superjump] [Dead ally] Kill Zenyatta if it's dead ally is enabled")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Zenyatta;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Is Alive(Event Player) == True;
+		First Of(Global.trainingButton_isEnabled) == True;
+	}
+
+	actions
+	{
+		Kill(Event Player, Null);
+	}
+}
+
+rule("[Superjump] [Dead ally] Revive Zenyatta if it's dead ally is disabled")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Zenyatta;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Is Dead(Event Player) == True;
+		First Of(Global.trainingButton_isEnabled) == False;
+	}
+
+	actions
+	{
+		Resurrect(Event Player);
+	}
+}
+
+rule("[Superjump] [Moving ally] Init Zenyatta moving if moving ally is enabled")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Zenyatta;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Global.trainingButton_isEnabled[1] == True;
+	}
+
+	actions
+	{
+		"Start moving"
+		Start Throttle In Direction(Event Player, Event Player.botThrottle, 1, To Player, Replace existing throttle,
+			Direction and Magnitude);
+		"Start facing player"
+		Start Facing(Event Player, Direction Towards(Eye Position(Event Player), Event Player.botFacingOffset + Eye Position(
+			Players In Slot(0, Team 1))), 180, To World, Direction and Turn Rate);
+	}
+}
+
+rule("[Superjump] [Moving ally] Update Zenyatta's moving direction")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Zenyatta;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Is Alive(Event Player) == True;
+		Global.trainingButton_isEnabled[1] == True;
+	}
+
+	actions
+	{
+		"Change movement direction"
+		If(Distance Between(Position Of(Event Player), Vector(X Component Of(Global.training_Position), Y Component Of(Position Of(
+			Event Player)), Z Component Of(Global.training_Position))) <= 15);
+			Event Player.botThrottle = Vector(Random Real(-1, 1), 0, Random Real(-1, 1));
+		Else;
+			Event Player.botThrottle = Local Vector Of(Direction Towards(Position Of(Event Player), Global.training_Position + Vector(
+				Random Real(-15, 15), 0, Random Real(-15, 15))), Event Player, Rotation);
+		End;
+		"Change the facing direction"
+		Event Player.botFacingOffset = Vector(Random Real(Global.botAimingAccuracy * -1, Global.botAimingAccuracy), Random Real(
+			Global.botAimingAccuracy * -1, Global.botAimingAccuracy), Random Real(Global.botAimingAccuracy * -1,
+			Global.botAimingAccuracy));
+		"If the bot is stuck, then force it to move opposite throttle"
+		If(Horizontal Speed Of(Event Player) < 2.500);
+			Event Player.botThrottle *= -1;
+		End;
+		Wait(0.500, Abort When False);
+		Loop If Condition Is True;
+	}
+}
+
+rule("[Superjump] [Moving ally] Stop moving Zenyatta if moving ally is disabled")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Zenyatta;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Global.trainingButton_isEnabled[1] == False;
+	}
+
+	actions
+	{
+		Stop Facing(Event Player);
+		Stop Throttle In Direction(Event Player);
+	}
+}
+
+rule("[Superjump] Superjump demo")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		(
+			Global.trainingButton_isEnabled[2] || Global.trainingButton_isEnabled[3] || Global.trainingButton_isEnabled[4] || Global.trainingButton_isEnabled[5])
+			== True;
+	}
+
+	actions
+	{
+		Global.isUIHidden = True;
+		Wait(0.500, Ignore Condition);
+		Small Message(Event Player, Custom String("   {0} Avoid pressing any buttons during the demo!", Icon String(Warning)));
+		"Disallow valk during demo"
+		Disallow Button(Event Player, Button(Ultimate));
+		Disallow Button(Event Player, Button(Ability 2));
+		"Outlines"
+		Start Forcing Player Outlines(All Players(All Teams), Event Player, True, Color(Rose), Always);
+		"Save where the player started"
+		Global.sj_playerOriginalPos = Position Of(Event Player);
+		"Run the demo"
+		If(Global.trainingButton_isEnabled[2]);
+			Call Subroutine(StartSJDemo);
+		Else If(Global.trainingButton_isEnabled[3]);
+			Call Subroutine(StartSJRezDemo);
+		Else If(Global.trainingButton_isEnabled[4]);
+			Call Subroutine(StartGASlingshotDemo);
+		End;
+		"2nd round"
+		Teleport(Event Player, Global.sj_playerOriginalPos);
+		Start Camera(Event Player, Global.sj_playerOriginalPos + 0.500 * Vector Towards(Global.sj_playerOriginalPos, Position Of(
+			Players In Slot(1, Team 1))) + Vector(-1 * Z Component Of(Vector Towards(Global.sj_playerOriginalPos, Position Of(
+			Players In Slot(1, Team 1)))), 5, X Component Of(Vector Towards(Global.sj_playerOriginalPos, Position Of(Players In Slot(1,
+			Team 1))))), Global.sj_playerOriginalPos + 0.500 * Vector Towards(Global.sj_playerOriginalPos, Position Of(Players In Slot(1,
+			Team 1))) + Vector(0, 4, 0), 0);
+		"Run the demo"
+		If(Global.trainingButton_isEnabled[2]);
+			Call Subroutine(StartSJDemo);
+		Else If(Global.trainingButton_isEnabled[3]);
+			Call Subroutine(StartSJRezDemo);
+		Else If(Global.trainingButton_isEnabled[4]);
+			Call Subroutine(StartGASlingshotDemo);
+		End;
+		"Uninitialisation"
+		Global.trainingButton_isEnabled[2] = False;
+		Global.trainingButton_isEnabled[3] = False;
+		Global.trainingButton_isEnabled[4] = False;
+		Global.trainingButton_isEnabled[5] = False;
+		"Reallow valk and rez"
+		Allow Button(Event Player, Button(Ultimate));
+		Allow Button(Event Player, Button(Ability 2));
+		Stop Camera(Event Player);
+		Stop Forcing Player Outlines(All Players(All Teams), Event Player);
+		Teleport(Event Player, Global.sj_playerOriginalPos);
+	}
+}
+
+rule("[Superjump] Subroutine for superjump demo")
+{
+	event
+	{
+		Subroutine;
+		StartSJDemo;
+	}
+
+	actions
+	{
+		"Look towards Zen"
+		Start Facing(Event Player, Direction Towards(Eye Position(Event Player), Eye Position(Players In Slot(1, Team 1))), 360, To World,
+			Direction and Turn Rate);
+		"Disallow buttons"
+		Disallow Button(Event Player, Button(Ability 1));
+		Disallow Button(Event Player, Button(Ability 2));
+		Disallow Button(Event Player, Button(Crouch));
+		Disallow Button(Event Player, Button(Jump));
+		Start Forcing Throttle(Event Player, 0, 0, 0, 0, 0, 0);
+		Wait(2, Ignore Condition);
+		"Stop facing towards Zen"
+		Stop Facing(Event Player);
+		"Reallow buttons"
+		Allow Button(Event Player, Button(Ability 1));
+		Allow Button(Event Player, Button(Ability 2));
+		Allow Button(Event Player, Button(Crouch));
+		Allow Button(Event Player, Button(Jump));
+		Stop Forcing Throttle(Event Player);
+		"Run the demo"
+		Small Message(Event Player, Custom String("   Use {0}", Ability Icon String(Hero(Mercy), Button(Ability 1))));
+		Press Button(Event Player, Button(Ability 1));
+		Global.sj_ButtonPressed[2] = True;
+		Wait(0.200, Ignore Condition);
+		Stop Holding Button(Event Player, Button(Ability 1));
+		Global.sj_ButtonPressed[2] = False;
+		Wait Until(Distance Between(Position Of(Event Player), Position Of(Players In Slot(1, Team 1))) <= 3.750, 5);
+		Small Message(Event Player, Custom String("   {0} {1}", Icon String(Arrow: Down), String("Crouch")));
+		Start Holding Button(Event Player, Button(Crouch));
+		Global.sj_ButtonPressed[1] = True;
+		Wait Until(!Is Using Ability 1(Event Player), 2);
+		Stop Holding Button(Event Player, Button(Crouch));
+		Global.sj_ButtonPressed[1] = False;
+		Wait(4, Ignore Condition);
+	}
+}
+
+rule("[Superjump] Subroutine for superjump rez demo")
+{
+	event
+	{
+		Subroutine;
+		StartSJRezDemo;
+	}
+
+	actions
+	{
+		"Look towards Zen"
+		Start Facing(Event Player, Direction Towards(Eye Position(Event Player), Eye Position(Players In Slot(1, Team 1))), 360, To World,
+			Direction and Turn Rate);
+		"Disallow buttons"
+		Disallow Button(Event Player, Button(Ability 1));
+		Disallow Button(Event Player, Button(Ability 2));
+		Disallow Button(Event Player, Button(Crouch));
+		Disallow Button(Event Player, Button(Jump));
+		Start Forcing Throttle(Event Player, 0, 0, 0, 0, 0, 0);
+		Wait(2, Ignore Condition);
+		"Stop facing towards Zen"
+		Stop Facing(Event Player);
+		"Reallow buttons"
+		Allow Button(Event Player, Button(Ability 1));
+		Allow Button(Event Player, Button(Ability 2));
+		Allow Button(Event Player, Button(Crouch));
+		Allow Button(Event Player, Button(Jump));
+		Stop Forcing Throttle(Event Player);
+		"Run the demo"
+		Small Message(Event Player, Custom String("   Use {0}", Ability Icon String(Hero(Mercy), Button(Ability 1))));
+		Press Button(Event Player, Button(Ability 1));
+		Global.sj_ButtonPressed[2] = True;
+		Wait(0.200, Ignore Condition);
+		Stop Holding Button(Event Player, Button(Ability 1));
+		Global.sj_ButtonPressed[2] = False;
+		Wait Until(Distance Between(Position Of(Event Player), Position Of(Players In Slot(1, Team 1))) <= 3.750, 5);
+		Small Message(Event Player, Custom String("   {0} {1} + {2}", Icon String(Arrow: Down), String("Crouch"), Ability Icon String(Hero(
+			Mercy), Button(Ability 2))));
+		Start Holding Button(Event Player, Button(Crouch));
+		Global.sj_ButtonPressed[1] = True;
+		Press Button(Event Player, Button(Ability 2));
+		Global.sj_ButtonPressed[3] = True;
+		Wait(0.100, Ignore Condition);
+		Global.sj_ButtonPressed[3] = False;
+		Wait(2, Ignore Condition);
+		Stop Holding Button(Event Player, Button(Crouch));
+		Global.sj_ButtonPressed[1] = False;
+		Wait(4, Ignore Condition);
+	}
+}
+
+rule("[Superjump] Subroutine for GA Slingshot demo")
+{
+	event
+	{
+		Subroutine;
+		StartGASlingshotDemo;
+	}
+
+	actions
+	{
+		"Look towards Zen"
+		Start Facing(Event Player, Direction Towards(Eye Position(Event Player), Eye Position(Players In Slot(1, Team 1))), 360, To World,
+			Direction and Turn Rate);
+		"Disallow buttons"
+		Disallow Button(Event Player, Button(Ability 1));
+		Disallow Button(Event Player, Button(Ability 2));
+		Disallow Button(Event Player, Button(Crouch));
+		Disallow Button(Event Player, Button(Jump));
+		Start Forcing Throttle(Event Player, 0, 0, 0, 0, 0, 0);
+		Wait(2, Ignore Condition);
+		"Stop facing towards Zen"
+		Stop Facing(Event Player);
+		"Reallow buttons"
+		Allow Button(Event Player, Button(Ability 1));
+		Allow Button(Event Player, Button(Ability 2));
+		Allow Button(Event Player, Button(Crouch));
+		Allow Button(Event Player, Button(Jump));
+		Stop Forcing Throttle(Event Player);
+		"Run the demo"
+		Small Message(Event Player, Custom String("   Use {0}", Ability Icon String(Hero(Mercy), Button(Ability 1))));
+		Press Button(Event Player, Button(Ability 1));
+		Global.sj_ButtonPressed[2] = True;
+		Wait(0.200, Ignore Condition);
+		Global.sj_ButtonPressed[2] = False;
+		Wait Until(Distance Between(Position Of(Event Player), Position Of(Players In Slot(1, Team 1))) <= 3.750, 5);
+		Small Message(Event Player, Custom String("   {0} {1}", Icon String(Arrow: Up), String("Jump")));
+		Start Holding Button(Event Player, Button(Jump));
+		Global.sj_ButtonPressed[0] = True;
+		Wait Until(!Is Using Ability 1(Event Player), 2);
+		Stop Holding Button(Event Player, Button(Jump));
+		Global.sj_ButtonPressed[0] = False;
+		Wait(4, Ignore Condition);
+	}
+}
+
+rule("[Superjump] Pressing superjump info next page button")
+{
+	event
+	{
+		Ongoing - Each Player;
+		Team 1;
+		Slot 0;
+	}
+
+	conditions
+	{
+		Global.chosenTraining == 1;
+		Is Button Held(Event Player, Button(Primary Fire)) == True;
+		Global.isUIHidden == False;
+		Distance Between(Global.sj_nextPage_ButtonPos, Eye Position(Event Player) + Facing Direction Of(Event Player) * Distance Between(
+			Eye Position(Event Player), Global.sj_nextPage_ButtonPos)) <= 0.500;
+	}
+
+	actions
+	{
+		If(Global.sj_info_currPage == 4);
+			Global.sj_info_currPage = 1;
+		Else;
+			Global.sj_info_currPage += 1;
+		End;
+		Play Effect(Event Player, Buff Explosion Sound, Color(White), Event Player, 100);
+	}
+}
